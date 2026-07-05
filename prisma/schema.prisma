@@ -1,0 +1,98 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum PointTransactionType {
+  EARN
+  REDEEM
+}
+
+model User {
+  id                String             @id @default(uuid())
+  email             String             @unique
+  name              String
+  role              Role               @default(CUSTOMER)
+  points            Int                @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  bookings          Booking[]          @relation("CustomerBookings")
+  pointTransactions PointTransaction[]
+
+  @@map("users")
+}
+
+model Staff {
+  id              String           @id @default(uuid())
+  name            String
+  avatar          String?
+  roleDescription String?
+  rating          Float            @default(5.0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  bookings        Booking[]        @relation("StaffBookings")
+  services        Service[]        @relation("StaffServices")
+
+  @@map("staff")
+}
+
+model Service {
+  id          String    @id @default(uuid())
+  name        String
+  price       Int       // Price in VND
+  duration    Int       // Duration in minutes
+  image       String?   // URL or Base64
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  bookings    Booking[]
+  staff       Staff[]   @relation("StaffServices")
+
+  @@map("services")
+}
+
+model Booking {
+  id         String        @id @default(uuid())
+  customerId String
+  customer   User          @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  staffId    String?
+  staff      Staff?        @relation("StaffBookings", fields: [staffId], references: [id], onDelete: SetNull)
+  serviceId  String
+  service    Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  dateTime   DateTime
+  status     BookingStatus @default(PENDING)
+  note       String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("bookings")
+}
+
+model PointTransaction {
+  id          String               @id @default(uuid())
+  userId      String
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points      Int                  // Positive for earn, negative for redeem
+  type        PointTransactionType
+  description String
+  createdAt   DateTime             @default(now())
+
+  @@map("point_transactions")
+}
